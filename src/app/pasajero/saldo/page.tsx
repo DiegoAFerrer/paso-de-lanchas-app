@@ -5,6 +5,7 @@ import { createGetBalance } from "@/application/wallet/get-balance";
 import { createListTransactions } from "@/application/wallet/list-transactions";
 import { PrismaWalletRepository } from "@/infrastructure/wallet/prisma-wallet-repository";
 import { requireRole } from "@/lib/auth/require-role";
+import { OfflineSnapshot } from "@/components/offline-snapshot";
 
 const currency = new Intl.NumberFormat("es-MX", { style: "currency", currency: "MXN" });
 const dateTime = new Intl.DateTimeFormat("es-MX", {
@@ -42,6 +43,31 @@ async function PassengerWalletContent({ searchParams }: PassengerWalletPageProps
 
   return (
     <main className="mx-auto flex w-full max-w-2xl flex-1 flex-col px-4 py-6">
+      <OfflineSnapshot
+        userId={passenger.id}
+        kind="balance"
+        data={{
+          balanceCents: balance.balanceCents,
+          belowGeneralFare: balance.belowGeneralFare,
+          currentGeneralFareCents: balance.currentGeneralFareCents,
+        }}
+      />
+      {history.page === 1 && (
+        <OfflineSnapshot
+          userId={passenger.id}
+          kind="wallet-history"
+          data={{
+            items: history.items.map((item) => ({
+              id: item.id,
+              typeLabel: transactionLabels[item.type],
+              createdAtIso: item.createdAt.toISOString(),
+              reason: item.reason ?? null,
+              dockName: item.dockName ?? null,
+              amountCents: item.amountCents,
+            })),
+          }}
+        />
+      )}
       <header className="mb-5">
         <Link href="/pasajero" className="text-brand text-xs font-semibold hover:underline">
           ← Volver a Pasajero

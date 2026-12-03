@@ -1,11 +1,10 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-
 import { createListMyTrips } from "@/application/passenger-info/list-my-trips";
 import { PrismaPassengerInfoRepository } from "@/infrastructure/passenger-info/prisma-passenger-info-repository";
 import { requireRole } from "@/lib/auth/require-role";
-
 import { formatTripDate } from "./format-trip-date";
+import { OfflineSnapshot } from "@/components/offline-snapshot";
 
 export const metadata: Metadata = { title: "Mis viajes" };
 
@@ -30,6 +29,25 @@ export default async function MyTripsPage({ searchParams }: MyTripsPageProps) {
 
   return (
     <main className="mx-auto flex w-full max-w-3xl flex-1 flex-col gap-6 px-4 py-6">
+      {result.page === 1 && (
+        <OfflineSnapshot
+          userId={sessionUser.id}
+          kind="trips"
+          data={{
+            totalItems: result.totalItems,
+            items: result.items.map((trip) => ({
+              id: trip.id,
+              route: `${trip.originDockName} → ${trip.destinationDockName}`,
+              statusLabel: formatTripStatus(trip.status),
+              vesselLabel: `${trip.vesselName} (${trip.vesselKind === "FERRY" ? "Transbordador" : "Lancha"})`,
+              seatNumber: trip.seatNumber,
+              vehiclePlate: trip.vehiclePlate ?? null,
+              createdAtIso: trip.createdAtIso,
+              formattedAmount: trip.formattedAmount,
+            })),
+          }}
+        />
+      )}
       <header>
         <Link href="/pasajero" className="text-brand text-xs font-bold hover:underline">
           ← Volver a Muelles

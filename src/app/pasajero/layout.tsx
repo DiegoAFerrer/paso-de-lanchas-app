@@ -1,7 +1,7 @@
 import { House, QrCode, User, Wallet } from "lucide-react";
-
 import { BottomNav, type NavItem } from "@/components/navigation/bottom-nav";
 import { Suspense } from "react";
+import { ConnectionBanner } from "@/components/conection-banner";
 
 const items: NavItem[] = [
   { href: "/pasajero", label: "Inicio", icon: <House className="size-5" />, exact: true },
@@ -13,6 +13,7 @@ const items: NavItem[] = [
 export default function PassengerLayout({ children }: LayoutProps<"/pasajero">) {
   return (
     <>
+      <ConnectionBanner />
       <div className="flex-1 pb-20">{children}</div>
       <Suspense fallback={null}>
         <BottomNav items={items} />
