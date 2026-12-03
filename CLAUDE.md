@@ -75,6 +75,15 @@ repositorio:
   supera `max_trip_minutes`. `finishTrip` y su prueba están hechos, pero **falta cablear el botón "Terminar viaje"** hasta
   que el #46 (`createReturnDeparture`) esté en `develop`: la Server Action debe armar
   `createFinishTrip(new PrismaTripRepository(prisma), createReturnDeparture(...))`.
+- **Viajes del chofer listos (issue #49, 2026-11-29):** el chofer ve sus embarcaciones, inicia y termina el viaje y
+  comparte su GPS mientras está "En tránsito". Terminar usa `createReturnDeparture` (#46) vía
+  `composeFinishTrip` (`src/infrastructure/trips/`): cierra el viaje y encola la salida de regreso en una sola transacción.
+  El admin puede iniciar y terminar como respaldo y ve un aviso si un viaje supera `max_trip_minutes`.
+- **PWA lista (issue #76, 2026-12-03):** la app se instala desde Chrome y, sin conexión, `/pasajero/*` muestra la
+  última información guardada (saldo, movimientos, viajes y QR). El service worker **no guarda páginas, datos de React
+  ni `/api`**: solo `/_next/static/` e íconos (lista permitida en `src/lib/pwa/cache-rules.ts`). La información por
+  usuario está en IndexedDB y se borra al cerrar sesión. Para probar el modo sin conexión hay que usar
+  `npm run build && npm run start` en Chrome; en `npm run dev` el service worker no se registra.
 
 ## Stack (versiones instaladas)
 
@@ -83,8 +92,12 @@ repositorio:
   `node_modules/next/dist/docs/` (ver `AGENTS.md`).
 - **PostgreSQL 17 + Prisma 7.10** (cliente generado en `src/generated/prisma`, adaptador `@prisma/adapter-pg`,
   configuración en `prisma.config.ts`). Prisma 7.10.1 está **fijado**: npm marca como "latest" la 8.0 RC, no actualizar.
-- **Zod 4**, **@node-rs/argon2**, **otplib** (QR TOTP). **nodemailer 10.3** (correo SMTP). **html5-qrcode 2.3.8** (lector de cámara de la taquilla). Pendientes de instalar
-  por su módulo: MapLibre GL (Diego), Serwist (Diego), SDK de Mercado Pago (Cova), shadcn/ui (Diego/José).
+- **Zod 4**, **@node-rs/argon2**, **otplib** (QR TOTP). **nodemailer 10.3** (correo SMTP). **html5-qrcode 2.3.8** (lector de cámara de la taquilla). 
+- **PWA:** **Serwist** con `@serwist/turbopack` (el proyecto compila con Turbopack, no con webpack), versiones exactas
+  en `package.json`. El service worker se sirve desde `src/app/serwist/[path]/route.ts` y se registra solo en
+  producción. Íconos de relleno en `public/icons/` (José puede reemplazarlos conservando los nombres).
+  Pendientes de instalar
+  por su módulo: MapLibre GL (Diego), SDK de Mercado Pago (Cova), shadcn/ui (Diego/José).
   **Login propio sin librería** (ADR 0002 aceptada): Argon2 + sesiones en la tabla `sessions`.
 - Tiempo real por consultas periódicas (5–10 s). Hosting: **Vercel** + **Neon**. CI: **GitHub Actions**
   (`.github/workflows/ci.yml`).
@@ -94,6 +107,7 @@ repositorio:
   **obligatoria en producción** (`src/lib/env.ts`). Se genera con
   `node -e "console.log(require('crypto').randomBytes(32).toString('base64url'))"`. No cambiarla con credenciales ya
   emitidas: dejarían de poder descifrarse. Debe existir también en Vercel.
+  
 
 ## Estructura (arquitectura limpia dentro de Next.js)
 
@@ -145,6 +159,7 @@ npm run check              lint + tipos + pruebas (córrelo antes de cada PR)
 npm run test:coverage      pruebas con cobertura (mínimo 80 % en domain/application)
 npm run test:e2e           Playwright (primera vez: npx playwright install chromium)
 npm run format             Prettier
+npm run build && npm run start   probar la PWA y el modo sin conexión (en `npm run dev` el service worker no se registra)
 ```
 
 ## Bitácora de cambios
@@ -192,6 +207,8 @@ npm run format             Prettier
 | 2026-11-27 | Omar (con Claude) | Bitácora (#69): `/superadmin/bitacora` de solo lectura con filtros por usuario, acción y rango de fechas en hora de México (Zod; un filtro inválido se ignora y se avisa), 50 por página, detalle con contraseñas, tokens y secretos ocultos; prueba de integración de que la base no deja modificar ni borrar (RF-123) |
 | 2026-11-28 | José | Issue #73: publicación y cierre de avisos del muelle o generales con `assertRole("ADMIN")`, Zod y bitácora (`/admin/avisos`), más avisos vigentes y suspensiones de servicio en `/pasajero` (RF-103 a RF-105) |
 | 2026-11-28 | Diego (con Claude) | Viajes del chofer (#49): casos de uso `listMyVessels`, `startTrip`, `finishTrip` (delega en la función de regreso del #46, cableado pendiente) y `recordLocation`; `PrismaTripRepository.startTripInTx` (candado del muelle, `version`, bitácora en la misma transacción y `P2002` → `DRIVER_ALREADY_IN_TRANSIT`); `POST /api/chofer/ubicacion` (varios puntos, tope por minuto de viaje, 401/403/409/429); pantalla `/chofer` con mis embarcaciones, iniciar viaje, GPS cada 3–5 s, cola sin conexión y Wake Lock; respaldo del admin en `/admin/operacion` (`DockTrips`: iniciar viaje y aviso si supera `max_trip_minutes`) |
+| 2026-11-29 | Diego (con Claude) | Terminar viaje (#49): composeFinishTrip arma `finishTrip` con `createReturnDeparture` (#46); acciones del chofer y del admin; botón con confirmación (`TripActionButton`); prueba de integración de punta a punta |
+| 2026-12-03 | Diego (con Claude) | PWA (#76): manifiesto e íconos (RF-125); Serwist con `@serwist/turbopack` (versiones exactas) que solo guarda archivos estáticos (`src/lib/pwa/cache-rules.ts`, con pruebas); la última información sin conexión vive en IndexedDB por usuario (`src/lib/offline-storage.ts`: saldo, movimientos y viajes de la primera página) y se borra al cerrar sesión; página `/sin-conexion` con saldo, movimientos, viajes y QR, y aviso "Sin conexión" en el layout del pasajero (RF-126); recarga sola al volver la conexión (RF-127); el service worker solo se registra en producción |
 
 ## Registro de errores y soluciones
 
@@ -219,7 +236,9 @@ npm run format             Prettier
 | 2026-11-28 | Borrar un usuario falla si la bitácora lo referencia | `audit_logs` es de solo inserción y guarda `user_id` | En pruebas, bitácora con `userId: null`; no borrar filas de `audit_logs` |
 | 2026-11-28 | E2E: falla el login "otra computadora" y `dev-e2e-boarding.ts` (`departures_one_active_per_vessel`) | Las pruebas manuales dejaron salidas activas y cambiaron el `dock_id` de los administradores del seed en la base de desarrollo | `npx prisma migrate reset` y `npm run db:seed`; al terminar pruebas manuales, no restaurar a mano |
 | 2026-11-28 | El conteo de `trip_locations` sube muy poco en una computadora | `watchPosition` solo emite cuando la posición cambia; una Mac fija casi no cambia | Probar con Chrome → DevTools → Sensors o con un celular en movimiento (HTTPS) |
-
+| 2026-12-03 | `Property 'url' does not exist on type 'HandlerDidErrorCallbackParam'` en `sw.ts` | El `matcher` de `fallbacks` recibe `{ request, error, event, state }`; solo el de `runtimeCaching` trae `url` | En `fallbacks`, usar `new URL(request.url).pathname` |
+| 2026-12-03 | Los cambios no se reflejan en `npm run dev` después de probar la PWA | El service worker registrado con `npm run start` en el mismo origen (`localhost:3000`) sigue sirviendo archivos de su caché | DevTools → Application → Service Workers → Unregister y Clear site data |
+| 2026-12-03 | `zsh: no matches found` con `src/app/serwist/[path]` | zsh interpreta `[...]` como patrón de archivos | Poner la ruta entre comillas |
 
 ## Datos pendientes de confirmar en campo
 
