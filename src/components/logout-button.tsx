@@ -1,13 +1,13 @@
 "use client";
 
 import { logoutAction } from "@/app/login/actions";
-import { clearStoredQrCredentials } from "@/lib/qr-storage";
+import { clearOfflineData } from "@/lib/offline-storage";
 
 export function LogoutButton() {
   return (
     <form
       action={async () => {
-        await clearStoredQrCredentials(); // primero borrar el secreto del celular
+        await clearOfflineData(); // primero borrar el secreto del celular
         await logoutAction(); // luego cerrar sesión en el servidor
       }}
     >
